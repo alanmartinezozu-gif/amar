@@ -340,3 +340,129 @@ def test_report_only_contains_own_client_matches(conn, tmp_path):
     ap = conn.execute("SELECT * FROM clients WHERE name='APLeasant'").fetchone()
     _, html = reports.build_weekly(conn, ap)
     assert "Concrete Job" in html and "Roof Job" not in html
+
+
+# --- learning loop -----------------------------------------------------------
+from biddesk import learning  # noqa: E402
+
+
+def _client(conn, tmp_path, name, trades=("concrete",)):
+    path = tmp_path / f"{name.lower().replace(' ', '_')}.yaml"
+    path.write_text(f"name: {name}\ntier: full\ntrades: {list(trades)}\ncounties: [Sweetwater]\n")
+    conn.execute("INSERT INTO clients(name,tier,profile_yaml_path,email) VALUES(?,?,?,'')", (name, "full", str(path)))
+    conn.commit()
+    return conn.execute("SELECT * FROM clients WHERE name=?", (name,)).fetchone()
+
+
+def _bid(conn, title, owner="City of Rock Springs", county="Sweetwater", tags=("concrete",), due="2099-01-01T10:00"):
+    oid = ingest.create_manual_opportunity(conn, title, owner, county, due_datetime=due)
+    conn.execute("UPDATE opportunities SET is_construction=1, trade_tags=? WHERE id=?", (json.dumps(list(tags)), oid))
+    conn.commit()
+    return oid
+
+
+def _approved_example(conn, client_id, opp_id, text):
+    cur = conn.execute("INSERT INTO analyses(opportunity_id,client_id,model,brief_json,created_at,cost_usd)"
+                       " VALUES(?,?,'x','{}',?,0)", (opp_id, client_id, db.now()))
+    learning.approve_brief_example(conn, cur.lastrowid, text)
+
+
+def _private_strings(conn, client_id) -> list[str]:
+    """Every private value stored for a client, read straight from the private tables."""
+    out = [conn.execute("SELECT name FROM clients WHERE id=?", (client_id,)).fetchone()[0]]
+    out += [r[0] for r in conn.execute("SELECT reason FROM feedback WHERE client_id=? AND reason!=''", (client_id,))]
+    for r in conn.execute("SELECT notes, our_bid, winning_bid FROM outcomes WHERE client_id=?", (client_id,)):
+        out += [r[0]] + [f"{v:.0f}" for v in r[1:] if v]
+    out += [r[0] for r in conn.execute("SELECT b.edited_text FROM brief_examples b JOIN analyses a ON a.id=b.brief_id"
+                                       " WHERE a.client_id=?", (client_id,))]
+    return [s for s in out if s]
+
+
+def test_brief_prompt_never_contains_another_clients_data(conn, monkeypatch, tmp_path):
+    alpha = conn.execute("SELECT * FROM clients WHERE name='APLeasant'").fetchone()
+    bravo = _client(conn, tmp_path, "Bravo Builders")
+    target = _bid(conn, "2027 Sidewalk Replacement")
+    history = _bid(conn, "2026 Curb and Gutter")
+    for c, tag in ((alpha, "ALPHA"), (bravo, "BRAVO")):
+        learning.record_feedback(conn, c["id"], history, "bid", f"{tag}-SECRET-REASON")
+        learning.record_outcome(conn, c["id"], history, won=False, our_bid=987654 if tag == "BRAVO" else 123456,
+                                winning_bid=900001 if tag == "BRAVO" else 100001, rank=2, notes=f"{tag}-OUTCOME-NOTE")
+        _approved_example(conn, c["id"], history, f"{tag}-EXAMPLE-BRIEF-TEXT")
+    learning.add_checklist_rule(conn, "SHARED-RULE: confirm the bid bond obligee", "bid bond required")
+    learning.patterns_from_brief(conn, conn.execute("SELECT * FROM opportunities WHERE id=?", (history,)).fetchone(), SAMPLE_BRIEF)
+
+    for me, other, tag in ((alpha, bravo, "ALPHA"), (bravo, alpha, "BRAVO")):
+        calls = _fake_client(monkeypatch, [(json.dumps(SAMPLE_BRIEF),)])
+        briefs.write_brief(conn, target, me)
+        prompt = json.dumps({k: calls[0][k] for k in ("system", "messages")})
+        leaked = [s for s in _private_strings(conn, other["id"]) if s in prompt]
+        assert not leaked, f"{me['name']}'s brief prompt contains {other['name']}'s data: {leaked}"
+        assert f"{tag}-SECRET-REASON" in prompt and f"{tag}-EXAMPLE-BRIEF-TEXT" in prompt  # own data is used
+        assert "SHARED-RULE" in prompt and "5% bid bond" in prompt  # public data is shared
+        assert f"{tag}-OUTCOME-NOTE" not in prompt  # outcomes never go into prompts at all
+
+
+def test_monthly_section_is_per_client(conn, tmp_path):
+    alpha = conn.execute("SELECT * FROM clients WHERE name='APLeasant'").fetchone()
+    bravo = _client(conn, tmp_path, "Bravo Builders")
+    a, b = _bid(conn, "Job A"), _bid(conn, "Job B")
+    match.run_matching(conn)
+    learning.record_feedback(conn, alpha["id"], a, "bid")
+    learning.record_feedback(conn, alpha["id"], b, "wrong_fit", "ALPHA-ONLY")
+    learning.record_feedback(conn, bravo["id"], a, "pass", "BRAVO-ONLY")
+    learning.add_checklist_rule(conn, "Check the envelope marking")
+    html_a = learning.learned_section(conn, alpha["id"], "2000-01-01", "2100-01-01", "test month")
+    assert "bid 1 of the 2 matches" in html_a and "Marked wrong fit: 1" in html_a
+    assert "Check the envelope marking" in html_a and "BRAVO" not in html_a
+    html_b = learning.learned_section(conn, bravo["id"], "2000-01-01", "2100-01-01", "test month")
+    assert "bid 0 of the 2 matches" in html_b and "Passed: 1" in html_b
+
+
+def test_feedback_is_one_per_bid_and_moves_the_match(conn):
+    c = conn.execute("SELECT * FROM clients").fetchone()
+    oid = _bid(conn, "Job")
+    match.run_matching(conn)
+    learning.record_feedback(conn, c["id"], oid, "bid", "first")
+    learning.record_feedback(conn, c["id"], oid, "pass", "changed my mind")
+    rows = conn.execute("SELECT decision, reason, factors_json FROM feedback").fetchall()
+    assert len(rows) == 1 and rows[0]["decision"] == "pass" and json.loads(rows[0]["factors_json"])["trade"] == 1.0
+    assert conn.execute("SELECT decision FROM matches WHERE opportunity_id=?", (oid,)).fetchone()[0] == "no_go"
+    with pytest.raises(ValueError):
+        learning.record_feedback(conn, c["id"], oid, "maybe")
+
+
+def test_agency_patterns_count_repeats(conn):
+    opp = conn.execute("SELECT * FROM opportunities WHERE id=?", (_bid(conn, "Job"),)).fetchone()
+    learning.patterns_from_brief(conn, opp, SAMPLE_BRIEF)
+    learning.patterns_from_brief(conn, opp, SAMPLE_BRIEF)
+    rows = {r["pattern_type"]: r for r in conn.execute("SELECT * FROM agency_patterns")}
+    assert rows["bid_security"]["detail"] == "5% bid bond" and rows["bid_security"]["page"] == "Invitation p.1"
+    assert rows["bid_security"]["seen_count"] == 2 and rows["submission_method"]["detail"] == "sealed paper"
+    assert rows["bid_security"]["agency"] == "City of Rock Springs"
+
+
+def test_reweight_learns_from_decisions_and_logs(conn, tmp_path):
+    c = conn.execute("SELECT * FROM clients").fetchone()
+    assert learning.reweight_due(conn, c["id"])
+    # Too little history: weights kept, but the attempt is logged.
+    assert learning.reweight(conn, c["id"]) == match.DEFAULT_WEIGHTS
+    assert "kept" in conn.execute("SELECT note FROM weight_log").fetchone()[0]
+    # This client bids every concrete job wherever it is, and passes on roofing even next door.
+    for i in range(6):
+        oid = _bid(conn, f"Concrete {i}", county="Laramie" if i % 2 else "Sweetwater")
+        learning.record_feedback(conn, c["id"], oid, "bid")
+        if i == 0:
+            learning.record_outcome(conn, c["id"], oid, won=True)
+    for i in range(6):
+        oid = _bid(conn, f"Roof {i}", tags=("roofing",))
+        learning.record_feedback(conn, c["id"], oid, "wrong_fit" if i % 2 else "pass")
+    new = learning.reweight(conn, c["id"])
+    assert sum(new.values()) == 100 and new["trade"] > 45 and new["county"] < 25
+    assert new["trade"] <= round(45 * 1.25 * 100 / 105) + 1  # capped monthly move
+    log = conn.execute("SELECT * FROM weight_log ORDER BY id DESC").fetchone()
+    assert json.loads(log["old_json"]) == match.DEFAULT_WEIGHTS and json.loads(log["new_json"]) == new
+    assert log["n_decisions"] == 12 and "lift" in log["note"]
+    assert match.client_weights(conn, c["id"]) == new and not learning.reweight_due(conn, c["id"])
+    # The new weights change scores: an out-of-county concrete job now scores higher than before.
+    far = conn.execute("SELECT * FROM opportunities WHERE title='Concrete 1'").fetchone()
+    assert match.score(PROFILE, far, NOW, new)[0] > match.score(PROFILE, far, NOW)[0]

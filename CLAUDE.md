@@ -36,7 +36,7 @@ Imports use `.js` extensions on `.ts` sources (NodeNext ESM).
 
 ## Bid Desk (`biddesk/`)
 
-`biddesk/BUILD_SPEC.md` is the product spec (Phases 1–4) and `biddesk/BUILD_SPEC_ADDON.md` adds Modules A–F for the first client. Phase 1 is built; nothing from the add-on is built. Read the relevant section before adding features, and do not start a phase or module the user has not asked for.
+`biddesk/BUILD_SPEC.md` is the product spec (Phases 1–4) and `biddesk/BUILD_SPEC_ADDON.md` adds Modules A–F for the first client. Phase 1 and a learning loop are built; nothing from the add-on is built. Read the relevant section before adding features, and do not start a phase or module the user has not asked for.
 
 ```bash
 cd biddesk
@@ -60,6 +60,13 @@ python tools/code_graph.py                       # regenerate graphify-out/ (cod
 4. `briefs.triage_new` (Haiku) tags trade and construction/not; `match.run_matching` scores each client/bid 0–100 with plain rules; `briefs.brief_top_matches` writes Fable briefs only for scores ≥ `match.BRIEF_THRESHOLD` (60), capped by `MAX_BRIEFS_PER_RUN`, and only when `ingest.docs_fingerprint` has changed.
 5. `reports.queue_weekly` puts HTML reports in the `outbox` table; `reports.send_approved` sends one only after the Approve click in the dashboard.
 
+### Learning loop (`biddesk/learning.py`)
+
+- Inputs: Bid / Pass / Wrong fit clicks on the Matches page (`feedback`, one row per client and bid, with the match factors snapshotted), the outcome form after bid opening (`outcomes`), "Edit and approve as an example" on a brief (`brief_examples`), shared `checklist_rules` added on the Learning page, and `agency_patterns` that `patterns_from_brief` extracts from every brief's cited requirements.
+- `briefs.write_brief` puts `learning.brief_context` into the prompt: the owner's agency patterns, all checklist rules, this client's last 20 decisions and 2 of this client's approved examples. Outcomes are never put in prompts.
+- Match scoring is factors (0–1) × per-client weights (`client_weights`, default `match.DEFAULT_WEIGHTS`). `run_daily.py` calls `learning.reweight_all_due` each run; it re-learns a client's weights every 28 days (capped at ±25% per factor, needs 10+ decisions) and logs old/new to `weight_log`.
+- The first weekly report of each month carries a "What we learned" section for the previous month.
+
 ### Rules that are easy to break
 
 - **All HTTP goes through `biddesk/http.py` `Fetcher`**: robots.txt, ≥3 s per host (longer if `Crawl-delay` says so), conditional requests, cache. Never fetch a bid site with a bare client, and never work around a `Blocked` error. Known blocks: QuestCDN and SCSD#1's document host (`echalk-slate-prod.s3.amazonaws.com`) disallow all crawlers, so those documents are uploaded by hand.
@@ -67,7 +74,7 @@ python tools/code_graph.py                       # regenerate graphify-out/ (cod
 - **Parser tests use saved live pages** in `tests/fixtures/`. `revize_populated_SYNTHETIC.html` is hand-made because both live Revize tables were empty; replace it when a real bid appears.
 - **Claude calls live only in `biddesk/ai.py`**, through `call_json`: JSON-schema output (`transform_schema` of a pydantic model), validated, one retry, cost logged to `ai_usage`. Models: `claude-fable-5-2` for briefs (streamed via `client.beta.messages` with `fallbacks="default"`; system prompt = instructions + `config/wyoming_rules.md`, cached) and `claude-haiku-5-5` for triage. These calls have only ever run against a fake client in tests; they have not been exercised against the live API.
 - **Email is gated twice:** nothing sends without Approve, and `send_approved` always addresses `REPORT_TO` (the operator), whatever `to_addr` is stored. Do not add a path that emails a client.
-- **Client separation:** reports and briefs are keyed by `client_id`; a report must read only that client's matches.
+- **Client separation:** every table with a `client_id` (feedback, outcomes, brief examples via `analyses`, weights) is private and is read only with that client's id. Only public data (agency_patterns, checklist_rules, bid tabs) is shared, so checklist rules must not name a client or carry prices. `test_brief_prompt_never_contains_another_clients_data` fails if a client's prompt contains another client's stored data; keep it passing when adding anything to the prompt.
 - **Product guardrails (BUILD_SPEC §12):** never submit a bid or set a price; no logins, paywalls or CAPTCHAs; every requirement in a brief cites a page or says "unknown"; ask the user before adding a paid service or emailing anyone but them.
 - Streamlit widgets need picklable options: pass `dict(row)`, not `sqlite3.Row`.
 

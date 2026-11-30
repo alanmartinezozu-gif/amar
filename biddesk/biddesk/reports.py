@@ -12,7 +12,7 @@ import sqlite3
 from datetime import datetime, timedelta
 from email.message import EmailMessage
 
-from . import briefs, db, match, settings
+from . import briefs, db, learning, match, settings
 
 
 def _fmt(dt: str | None) -> str:
@@ -75,6 +75,9 @@ def build_weekly(conn: sqlite3.Connection, client_row, now: datetime | None = No
         if r["url"]:
             p.append(f'<p><a href="{e(r["url"])}">Official posting</a></p>')
         p.append("</div>")
+    if now.day <= 7:  # the first weekly report of each month looks back at last month
+        start, end, label = learning.previous_month(now.date())
+        p.append(learning.learned_section(conn, cid, start, end, label))
     p.append(f'<hr><p style="font-size:12px;color:#555">{e(settings.FOOTER)}</p></div>')
     subject = f"Bid Desk weekly report - {client_row['name']} - {now.strftime('%b %-d')}"
     return subject, "\n".join(p)

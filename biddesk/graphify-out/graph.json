@@ -8,7 +8,7 @@
    "file": "app.py",
    "line": 1,
    "doc": "Bid Desk dashboard.  Run with:  streamlit run app.py   (opens http://localhost:8501)",
-   "degree": 25
+   "degree": 32
   },
   {
    "id": "app.gate",
@@ -246,7 +246,7 @@
    "kind": "function",
    "module": "biddesk.ai",
    "file": "biddesk/ai.py",
-   "line": 319,
+   "line": 320,
    "doc": "",
    "degree": 4
   },
@@ -258,7 +258,7 @@
    "file": "biddesk/briefs.py",
    "line": 1,
    "doc": "Triage new opportunities and write Fable bid briefs for the top matches.",
-   "degree": 8
+   "degree": 9
   },
   {
    "id": "biddesk.briefs.triage_new",
@@ -288,7 +288,7 @@
    "file": "biddesk/briefs.py",
    "line": 42,
    "doc": "",
-   "degree": 7
+   "degree": 9
   },
   {
    "id": "biddesk.briefs.brief_top_matches",
@@ -296,7 +296,7 @@
    "kind": "function",
    "module": "biddesk.briefs",
    "file": "biddesk/briefs.py",
-   "line": 56,
+   "line": 58,
    "doc": "Brief open matches scoring >= threshold that have no brief for the current documents.",
    "degree": 5
   },
@@ -306,7 +306,7 @@
    "kind": "function",
    "module": "biddesk.briefs",
    "file": "biddesk/briefs.py",
-   "line": 81,
+   "line": 83,
    "doc": "",
    "degree": 1
   },
@@ -316,7 +316,7 @@
    "kind": "function",
    "module": "biddesk.briefs",
    "file": "biddesk/briefs.py",
-   "line": 85,
+   "line": 87,
    "doc": "One-page brief as simple HTML (used in the dashboard and in report emails).",
    "degree": 3
   },
@@ -328,7 +328,7 @@
    "file": "biddesk/db.py",
    "line": 1,
    "doc": "SQLite schema and small helpers. One file: data/biddesk.db.",
-   "degree": 9
+   "degree": 10
   },
   {
    "id": "biddesk.db.now",
@@ -336,9 +336,9 @@
    "kind": "function",
    "module": "biddesk.db",
    "file": "biddesk/db.py",
-   "line": 79,
+   "line": 111,
    "doc": "",
-   "degree": 13
+   "degree": 18
   },
   {
    "id": "biddesk.db.connect",
@@ -346,7 +346,7 @@
    "kind": "function",
    "module": "biddesk.db",
    "file": "biddesk/db.py",
-   "line": 83,
+   "line": 115,
    "doc": "",
    "degree": 3
   },
@@ -356,7 +356,7 @@
    "kind": "function",
    "module": "biddesk.db",
    "file": "biddesk/db.py",
-   "line": 95,
+   "line": 127,
    "doc": "Open bids whose due time has passed become 'closed'.",
    "degree": 3
   },
@@ -591,6 +591,146 @@
    "degree": 3
   },
   {
+   "id": "biddesk.learning",
+   "label": "biddesk.learning",
+   "kind": "module",
+   "module": "biddesk.learning",
+   "file": "biddesk/learning.py",
+   "line": 1,
+   "doc": "Learning loop: client feedback, bid outcomes, agency patterns, checklist rules and approved",
+   "degree": 7
+  },
+  {
+   "id": "biddesk.learning.record_feedback",
+   "label": "record_feedback",
+   "kind": "function",
+   "module": "biddesk.learning",
+   "file": "biddesk/learning.py",
+   "line": 31,
+   "doc": "One decision per client and bid; clicking again replaces it. Stores the match factors as",
+   "degree": 4
+  },
+  {
+   "id": "biddesk.learning.record_outcome",
+   "label": "record_outcome",
+   "kind": "function",
+   "module": "biddesk.learning",
+   "file": "biddesk/learning.py",
+   "line": 50,
+   "doc": "Logged by the operator after bid opening. These are the client's own numbers: private.",
+   "degree": 2
+  },
+  {
+   "id": "biddesk.learning.add_checklist_rule",
+   "label": "add_checklist_rule",
+   "kind": "function",
+   "module": "biddesk.learning",
+   "file": "biddesk/learning.py",
+   "line": 64,
+   "doc": "Shared with every client's briefs: describe the lesson, not the client.",
+   "degree": 2
+  },
+  {
+   "id": "biddesk.learning.approve_brief_example",
+   "label": "approve_brief_example",
+   "kind": "function",
+   "module": "biddesk.learning",
+   "file": "biddesk/learning.py",
+   "line": 74,
+   "doc": "",
+   "degree": 2
+  },
+  {
+   "id": "biddesk.learning.patterns_from_brief",
+   "label": "patterns_from_brief",
+   "kind": "function",
+   "module": "biddesk.learning",
+   "file": "biddesk/learning.py",
+   "line": 86,
+   "doc": "Record what this owner's bid documents required, so the next brief for the same owner knows",
+   "degree": 2
+  },
+  {
+   "id": "biddesk.learning.brief_context",
+   "label": "brief_context",
+   "kind": "function",
+   "module": "biddesk.learning",
+   "file": "biddesk/learning.py",
+   "line": 124,
+   "doc": "Everything learned that goes into one client's Fable brief. Reads private tables ONLY with",
+   "degree": 1
+  },
+  {
+   "id": "biddesk.learning.brief_to_text",
+   "label": "brief_to_text",
+   "kind": "function",
+   "module": "biddesk.learning",
+   "file": "biddesk/learning.py",
+   "line": 165,
+   "doc": "Plain-text version of a brief for the operator to edit and approve as an example.",
+   "degree": 1
+  },
+  {
+   "id": "biddesk.learning.reweight_due",
+   "label": "reweight_due",
+   "kind": "function",
+   "module": "biddesk.learning",
+   "file": "biddesk/learning.py",
+   "line": 179,
+   "doc": "",
+   "degree": 1
+  },
+  {
+   "id": "biddesk.learning._round_to_100",
+   "label": "_round_to_100",
+   "kind": "function",
+   "module": "biddesk.learning",
+   "file": "biddesk/learning.py",
+   "line": 185,
+   "doc": "",
+   "degree": 1
+  },
+  {
+   "id": "biddesk.learning.reweight",
+   "label": "reweight",
+   "kind": "function",
+   "module": "biddesk.learning",
+   "file": "biddesk/learning.py",
+   "line": 194,
+   "doc": "Shift a client's factor weights toward what predicts their real decisions.",
+   "degree": 5
+  },
+  {
+   "id": "biddesk.learning.reweight_all_due",
+   "label": "reweight_all_due",
+   "kind": "function",
+   "module": "biddesk.learning",
+   "file": "biddesk/learning.py",
+   "line": 230,
+   "doc": "",
+   "degree": 3
+  },
+  {
+   "id": "biddesk.learning.previous_month",
+   "label": "previous_month",
+   "kind": "function",
+   "module": "biddesk.learning",
+   "file": "biddesk/learning.py",
+   "line": 243,
+   "doc": "",
+   "degree": 1
+  },
+  {
+   "id": "biddesk.learning.learned_section",
+   "label": "learned_section",
+   "kind": "function",
+   "module": "biddesk.learning",
+   "file": "biddesk/learning.py",
+   "line": 249,
+   "doc": "HTML for one client's monthly report. Public: patterns and rules. Private: only this client's",
+   "degree": 1
+  },
+  {
    "id": "biddesk.match",
    "label": "biddesk.match",
    "kind": "module",
@@ -598,7 +738,7 @@
    "file": "biddesk/match.py",
    "line": 1,
    "doc": "Score open opportunities against client profiles (0-100) with plain rules.",
-   "degree": 6
+   "degree": 7
   },
   {
    "id": "biddesk.match.sync_clients",
@@ -618,7 +758,17 @@
    "file": "biddesk/match.py",
    "line": 33,
    "doc": "",
-   "degree": 1
+   "degree": 2
+  },
+  {
+   "id": "biddesk.match.factors",
+   "label": "factors",
+   "kind": "function",
+   "module": "biddesk.match",
+   "file": "biddesk/match.py",
+   "line": 44,
+   "doc": "How well a bid fits, per factor, from 0 to 1. Unknown facts get partial credit and are named.",
+   "degree": 2
   },
   {
    "id": "biddesk.match.score",
@@ -626,9 +776,9 @@
    "kind": "function",
    "module": "biddesk.match",
    "file": "biddesk/match.py",
-   "line": 37,
-   "doc": "Return (score, reason). Unknown facts neither help nor hurt much; they are named.",
-   "degree": 1
+   "line": 104,
+   "doc": "Return (score 0-100, reason).",
+   "degree": 2
   },
   {
    "id": "biddesk.match.run_matching",
@@ -636,9 +786,19 @@
    "kind": "function",
    "module": "biddesk.match",
    "file": "biddesk/match.py",
-   "line": 98,
+   "line": 116,
    "doc": "",
-   "degree": 5
+   "degree": 6
+  },
+  {
+   "id": "biddesk.match.client_weights",
+   "label": "client_weights",
+   "kind": "function",
+   "module": "biddesk.match",
+   "file": "biddesk/match.py",
+   "line": 134,
+   "doc": "",
+   "degree": 3
   },
   {
    "id": "biddesk.models",
@@ -708,7 +868,7 @@
    "file": "biddesk/reports.py",
    "line": 1,
    "doc": "Weekly report email per client. Nothing sends by itself: reports land in the outbox",
-   "degree": 6
+   "degree": 7
   },
   {
    "id": "biddesk.reports._fmt",
@@ -728,7 +888,7 @@
    "file": "biddesk/reports.py",
    "line": 28,
    "doc": "Return (subject, html). Only this client's matches and briefs are read.",
-   "degree": 4
+   "degree": 6
   },
   {
    "id": "biddesk.reports.queue_weekly",
@@ -736,7 +896,7 @@
    "kind": "function",
    "module": "biddesk.reports",
    "file": "biddesk/reports.py",
-   "line": 83,
+   "line": 86,
    "doc": "Put one weekly report per active client in the outbox (status 'pending').",
    "degree": 5
   },
@@ -746,7 +906,7 @@
    "kind": "function",
    "module": "biddesk.reports",
    "file": "biddesk/reports.py",
-   "line": 97,
+   "line": 100,
    "doc": "Send one outbox email after the operator clicks Approve. Returns 'sent' or the error.",
    "degree": 3
   },
@@ -758,7 +918,7 @@
    "file": "biddesk/settings.py",
    "line": 1,
    "doc": "Paths and environment settings. Everything secret comes from .env.",
-   "degree": 8
+   "degree": 9
   },
   {
    "id": "biddesk.settings.env",
@@ -978,7 +1138,7 @@
    "file": "run_daily.py",
    "line": 1,
    "doc": "Daily run: check sources, download documents, triage, match, write briefs.",
-   "degree": 8
+   "degree": 9
   },
   {
    "id": "run_daily.main",
@@ -988,7 +1148,7 @@
    "file": "run_daily.py",
    "line": 18,
    "doc": "",
-   "degree": 13
+   "degree": 14
   }
  ],
  "edges": [
@@ -1059,11 +1219,6 @@
   },
   {
    "source": "app",
-   "target": "biddesk.db.now",
-   "kind": "calls"
-  },
-  {
-   "source": "app",
    "target": "biddesk.db.refresh_statuses",
    "kind": "calls"
   },
@@ -1094,8 +1249,48 @@
   },
   {
    "source": "app",
+   "target": "biddesk.learning",
+   "kind": "imports"
+  },
+  {
+   "source": "app",
+   "target": "biddesk.learning.add_checklist_rule",
+   "kind": "calls"
+  },
+  {
+   "source": "app",
+   "target": "biddesk.learning.approve_brief_example",
+   "kind": "calls"
+  },
+  {
+   "source": "app",
+   "target": "biddesk.learning.brief_to_text",
+   "kind": "calls"
+  },
+  {
+   "source": "app",
+   "target": "biddesk.learning.record_feedback",
+   "kind": "calls"
+  },
+  {
+   "source": "app",
+   "target": "biddesk.learning.record_outcome",
+   "kind": "calls"
+  },
+  {
+   "source": "app",
+   "target": "biddesk.learning.reweight",
+   "kind": "calls"
+  },
+  {
+   "source": "app",
    "target": "biddesk.match",
    "kind": "imports"
+  },
+  {
+   "source": "app",
+   "target": "biddesk.match.client_weights",
+   "kind": "calls"
   },
   {
    "source": "app",
@@ -1354,6 +1549,11 @@
   },
   {
    "source": "biddesk.briefs",
+   "target": "biddesk.learning",
+   "kind": "imports"
+  },
+  {
+   "source": "biddesk.briefs",
    "target": "biddesk.match",
    "kind": "imports"
   },
@@ -1415,6 +1615,16 @@
   {
    "source": "biddesk.briefs.write_brief",
    "target": "biddesk.ingest.docs_fingerprint",
+   "kind": "calls"
+  },
+  {
+   "source": "biddesk.briefs.write_brief",
+   "target": "biddesk.learning.brief_context",
+   "kind": "calls"
+  },
+  {
+   "source": "biddesk.briefs.write_brief",
+   "target": "biddesk.learning.patterns_from_brief",
    "kind": "calls"
   },
   {
@@ -1693,9 +1903,159 @@
    "kind": "calls"
   },
   {
+   "source": "biddesk.learning",
+   "target": "biddesk.db",
+   "kind": "imports"
+  },
+  {
+   "source": "biddesk.learning",
+   "target": "biddesk.learning._round_to_100",
+   "kind": "contains"
+  },
+  {
+   "source": "biddesk.learning",
+   "target": "biddesk.learning.add_checklist_rule",
+   "kind": "contains"
+  },
+  {
+   "source": "biddesk.learning",
+   "target": "biddesk.learning.approve_brief_example",
+   "kind": "contains"
+  },
+  {
+   "source": "biddesk.learning",
+   "target": "biddesk.learning.brief_context",
+   "kind": "contains"
+  },
+  {
+   "source": "biddesk.learning",
+   "target": "biddesk.learning.brief_to_text",
+   "kind": "contains"
+  },
+  {
+   "source": "biddesk.learning",
+   "target": "biddesk.learning.learned_section",
+   "kind": "contains"
+  },
+  {
+   "source": "biddesk.learning",
+   "target": "biddesk.learning.patterns_from_brief",
+   "kind": "contains"
+  },
+  {
+   "source": "biddesk.learning",
+   "target": "biddesk.learning.previous_month",
+   "kind": "contains"
+  },
+  {
+   "source": "biddesk.learning",
+   "target": "biddesk.learning.record_feedback",
+   "kind": "contains"
+  },
+  {
+   "source": "biddesk.learning",
+   "target": "biddesk.learning.record_outcome",
+   "kind": "contains"
+  },
+  {
+   "source": "biddesk.learning",
+   "target": "biddesk.learning.reweight",
+   "kind": "contains"
+  },
+  {
+   "source": "biddesk.learning",
+   "target": "biddesk.learning.reweight_all_due",
+   "kind": "contains"
+  },
+  {
+   "source": "biddesk.learning",
+   "target": "biddesk.learning.reweight_due",
+   "kind": "contains"
+  },
+  {
+   "source": "biddesk.learning",
+   "target": "biddesk.match",
+   "kind": "imports"
+  },
+  {
+   "source": "biddesk.learning",
+   "target": "biddesk.settings",
+   "kind": "imports"
+  },
+  {
+   "source": "biddesk.learning.add_checklist_rule",
+   "target": "biddesk.db.now",
+   "kind": "calls"
+  },
+  {
+   "source": "biddesk.learning.approve_brief_example",
+   "target": "biddesk.db.now",
+   "kind": "calls"
+  },
+  {
+   "source": "biddesk.learning.patterns_from_brief",
+   "target": "biddesk.db.now",
+   "kind": "calls"
+  },
+  {
+   "source": "biddesk.learning.record_feedback",
+   "target": "biddesk.db.now",
+   "kind": "calls"
+  },
+  {
+   "source": "biddesk.learning.record_feedback",
+   "target": "biddesk.match.factors",
+   "kind": "calls"
+  },
+  {
+   "source": "biddesk.learning.record_feedback",
+   "target": "biddesk.match.load_profile",
+   "kind": "calls"
+  },
+  {
+   "source": "biddesk.learning.record_outcome",
+   "target": "biddesk.db.now",
+   "kind": "calls"
+  },
+  {
+   "source": "biddesk.learning.reweight",
+   "target": "biddesk.db.now",
+   "kind": "calls"
+  },
+  {
+   "source": "biddesk.learning.reweight",
+   "target": "biddesk.learning._round_to_100",
+   "kind": "calls"
+  },
+  {
+   "source": "biddesk.learning.reweight",
+   "target": "biddesk.match.client_weights",
+   "kind": "calls"
+  },
+  {
+   "source": "biddesk.learning.reweight_all_due",
+   "target": "biddesk.learning.reweight",
+   "kind": "calls"
+  },
+  {
+   "source": "biddesk.learning.reweight_all_due",
+   "target": "biddesk.learning.reweight_due",
+   "kind": "calls"
+  },
+  {
    "source": "biddesk.match",
    "target": "biddesk.db",
    "kind": "imports"
+  },
+  {
+   "source": "biddesk.match",
+   "target": "biddesk.match.client_weights",
+   "kind": "contains"
+  },
+  {
+   "source": "biddesk.match",
+   "target": "biddesk.match.factors",
+   "kind": "contains"
   },
   {
    "source": "biddesk.match",
@@ -1729,12 +2089,22 @@
   },
   {
    "source": "biddesk.match.run_matching",
+   "target": "biddesk.match.client_weights",
+   "kind": "calls"
+  },
+  {
+   "source": "biddesk.match.run_matching",
    "target": "biddesk.match.load_profile",
    "kind": "calls"
   },
   {
    "source": "biddesk.match.run_matching",
    "target": "biddesk.match.score",
+   "kind": "calls"
+  },
+  {
+   "source": "biddesk.match.score",
+   "target": "biddesk.match.factors",
    "kind": "calls"
   },
   {
@@ -1770,6 +2140,11 @@
   {
    "source": "biddesk.reports",
    "target": "biddesk.db",
+   "kind": "imports"
+  },
+  {
+   "source": "biddesk.reports",
+   "target": "biddesk.learning",
    "kind": "imports"
   },
   {
@@ -1810,6 +2185,16 @@
   {
    "source": "biddesk.reports.build_weekly",
    "target": "biddesk.briefs.latest_brief",
+   "kind": "calls"
+  },
+  {
+   "source": "biddesk.reports.build_weekly",
+   "target": "biddesk.learning.learned_section",
+   "kind": "calls"
+  },
+  {
+   "source": "biddesk.reports.build_weekly",
+   "target": "biddesk.learning.previous_month",
    "kind": "calls"
   },
   {
@@ -2144,6 +2529,11 @@
   },
   {
    "source": "run_daily",
+   "target": "biddesk.learning",
+   "kind": "imports"
+  },
+  {
+   "source": "run_daily",
    "target": "biddesk.match",
    "kind": "imports"
   },
@@ -2205,6 +2595,11 @@
   {
    "source": "run_daily.main",
    "target": "biddesk.ingest.sync_sources",
+   "kind": "calls"
+  },
+  {
+   "source": "run_daily.main",
+   "target": "biddesk.learning.reweight_all_due",
    "kind": "calls"
   },
   {

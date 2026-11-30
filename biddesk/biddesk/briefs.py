@@ -6,7 +6,7 @@ import json
 import sqlite3
 from pathlib import Path
 
-from . import ai, db, ingest, match, settings
+from . import ai, db, ingest, learning, match, settings
 
 
 def triage_new(conn: sqlite3.Connection, log=print) -> int:
@@ -43,7 +43,9 @@ def write_brief(conn: sqlite3.Connection, opportunity_id: int, client_row) -> sq
     opp = conn.execute("SELECT * FROM opportunities WHERE id=?", (opportunity_id,)).fetchone()
     docs = conn.execute("SELECT * FROM documents WHERE opportunity_id=? ORDER BY id", (opportunity_id,)).fetchall()
     profile_yaml = Path(client_row["profile_yaml_path"]).read_text()
-    brief, cost = ai.bid_brief(conn, opp, docs, profile_yaml, client_row["id"])
+    learned = learning.brief_context(conn, client_row["id"], opp)
+    brief, cost = ai.bid_brief(conn, opp, docs, profile_yaml, client_row["id"], learned)
+    learning.patterns_from_brief(conn, opp, brief.model_dump())
     conn.execute(
         "INSERT INTO analyses(opportunity_id,client_id,model,brief_json,docs_fingerprint,created_at,cost_usd)"
         " VALUES(?,?,?,?,?,?,?)",

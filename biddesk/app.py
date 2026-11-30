@@ -8,7 +8,7 @@ from pathlib import Path
 import streamlit as st
 import yaml
 
-from biddesk import ai, briefs, db, ingest, match, reports, settings
+from biddesk import ai, briefs, db, ingest, learning, match, reports, settings
 
 st.set_page_config(page_title="Bid Desk", layout="wide")
 
@@ -37,7 +37,7 @@ ingest.sync_sources(conn)
 match.sync_clients(conn)
 db.refresh_statuses(conn)
 
-PAGES = ["Inbox", "Opportunity", "Upload a bid", "Clients", "Matches", "Outbox", "Sources health", "AI cost"]
+PAGES = ["Inbox", "Opportunity", "Upload a bid", "Clients", "Matches", "Learning", "Outbox", "Sources health", "AI cost"]
 if "page" not in st.session_state:
     st.session_state["page"] = "Inbox"
 page = st.sidebar.radio("Bid Desk", PAGES, key="page")
@@ -121,6 +121,16 @@ elif page == "Opportunity":
         st.caption(settings.FOOTER)
         with st.expander("Raw JSON"):
             st.json(json.loads(a["brief_json"]))
+        n_ex = conn.execute("SELECT COUNT(*) c FROM brief_examples WHERE brief_id=? AND approved_by_alan=1",
+                            (a["id"],)).fetchone()["c"]
+        with st.expander("Edit and approve as an example" + (f" (approved {n_ex}x)" if n_ex else "")):
+            st.caption(f"Approved examples are shown to Fable when it writes {c['name']}'s next briefs "
+                       "(this client only). Fix wording, wrong facts and missing points before approving.")
+            edited = st.text_area("Brief text", learning.brief_to_text(json.loads(a["brief_json"])),
+                                  height=360, key=f"ex{a['id']}")
+            if st.button("Approve as example", key=f"approve{a['id']}"):
+                learning.approve_brief_example(conn, a["id"], edited)
+                st.success("Saved. It will be used in this client's next briefs.")
     else:
         st.write("No brief yet for this client.")
     if st.button("Write brief with Fable" if not a else "Rewrite brief", disabled=not ai.available()):
@@ -130,6 +140,27 @@ elif page == "Opportunity":
                 st.rerun()
             except Exception as ex:
                 st.error(f"Brief failed: {ex}")
+
+    st.subheader("Outcome")
+    oc = conn.execute("SELECT * FROM outcomes WHERE client_id=? AND opportunity_id=?", (c["id"], oid)).fetchone()
+    if opp["status"] == "open" and not oc:
+        st.caption("The outcome form opens after the bid opening (once the due date has passed).")
+    else:
+        if oc:
+            st.write(f"Logged: {'WON' if oc['won'] else 'lost'} · our bid {oc['our_bid'] or 'n/a'} · "
+                     f"winning bid {oc['winning_bid'] or 'n/a'} · rank {oc['rank'] or 'n/a'}")
+        with st.form(f"outcome{oid}_{c['id']}"):
+            st.caption(f"{c['name']}'s own result. Private to this client; used to tune their match scoring.")
+            won = st.checkbox("We won it", bool(oc["won"]) if oc else False)
+            o1, o2, o3 = st.columns(3)
+            our = o1.number_input("Our bid ($)", min_value=0.0, value=oc["our_bid"] if oc else None, step=1000.0)
+            win = o2.number_input("Winning bid ($)", min_value=0.0, value=oc["winning_bid"] if oc else None, step=1000.0)
+            rank = o3.number_input("Our rank", min_value=1, value=oc["rank"] if oc else None, step=1)
+            notes = st.text_input("Notes (why we won or lost)", oc["notes"] if oc else "")
+            if st.form_submit_button("Save outcome"):
+                learning.record_outcome(conn, c["id"], oid, won=won, our_bid=our, winning_bid=win,
+                                        rank=int(rank) if rank else None, notes=notes)
+                st.success("Outcome saved.")
 
 # --- Upload ------------------------------------------------------------------
 elif page == "Upload a bid":
@@ -221,16 +252,68 @@ elif page == "Matches":
         "SELECT m.*, o.title, o.owner_name, o.due_datetime FROM matches m JOIN opportunities o ON o.id=m.opportunity_id"
         " WHERE m.client_id=? AND o.status='open' ORDER BY m.score DESC", (c["id"],)).fetchall()
     st.caption(f"{len(rows)} open bids scored. {match.BRIEF_THRESHOLD}+ go in the weekly report and get a Fable brief.")
-    decisions = ["pending", "go", "no_go", "bidding", "submitted"]
+    fb = {r["opportunity_id"]: r for r in conn.execute("SELECT * FROM feedback WHERE client_id=?", (c["id"],))}
+    labels = {"bid": "Bid", "pass": "Pass", "wrong_fit": "Wrong fit"}
     for m in rows:
         with st.container(border=True):
-            a, b, d = st.columns([5, 2, 1])
+            a, d = st.columns([6, 1])
             a.markdown(f"**{m['score']}** · **{m['title']}**  \n{m['owner_name'] or ''} · due {m['due_datetime'] or 'unknown'}  \n{m['reason']}")
-            new = b.selectbox("Decision", decisions, index=decisions.index(m["decision"]), key=f"dec{m['id']}")
-            if new != m["decision"]:
-                conn.execute("UPDATE matches SET decision=?, updated_at=? WHERE id=?", (new, db.now(), m["id"]))
-                conn.commit()
             d.button("Open", key=f"mo{m['id']}", on_click=open_opportunity, args=(m["opportunity_id"],))
+            prev = fb.get(m["opportunity_id"])
+            r, *btns = st.columns([4, 1, 1, 1])
+            reason = r.text_input("Reason (optional)", prev["reason"] if prev else "", key=f"why{m['id']}",
+                                  label_visibility="collapsed", placeholder="Reason (optional)")
+            for col, key in zip(btns, labels):
+                if col.button(labels[key], key=f"{key}{m['id']}", type="primary" if prev and prev["decision"] == key else "secondary"):
+                    learning.record_feedback(conn, c["id"], m["opportunity_id"], key, reason)
+                    st.rerun()
+            st.caption(f"Status: {m['decision']}" + (f" · your call: {labels[prev['decision']]} ({prev['created_at']})" if prev else ""))
+    waiting = conn.execute(
+        "SELECT o.id, o.title, o.due_datetime FROM feedback f JOIN opportunities o ON o.id=f.opportunity_id"
+        " LEFT JOIN outcomes x ON x.client_id=f.client_id AND x.opportunity_id=f.opportunity_id"
+        " WHERE f.client_id=? AND f.decision='bid' AND o.status!='open' AND x.id IS NULL ORDER BY o.due_datetime DESC",
+        (c["id"],)).fetchall()
+    if waiting:
+        st.subheader("Bids opened: log the outcome")
+        for w in waiting:
+            x, y = st.columns([6, 1])
+            x.write(f"{w['title']} · opened {w['due_datetime'] or 'unknown'}")
+            y.button("Open", key=f"wo{w['id']}", on_click=open_opportunity, args=(w["id"],))
+
+# --- Learning ----------------------------------------------------------------
+elif page == "Learning":
+    st.title("Learning")
+    st.subheader("Checklist rules (shared with every client's briefs)")
+    st.caption("Write the lesson, not the client: no client names, prices or bid amounts.")
+    with st.form("rule"):
+        rule = st.text_input("Rule", placeholder="Check that the bid bond names the owner exactly as written in the notice")
+        trig = st.text_input("Applies when", placeholder="any bid that requires a bid bond")
+        inc = st.text_input("What happened (source incident)", placeholder="A bid was rejected for a misnamed obligee")
+        if st.form_submit_button("Add rule"):
+            try:
+                learning.add_checklist_rule(conn, rule, trig, inc)
+                st.success("Rule added. Every brief from now on checks it.")
+            except ValueError as ex:
+                st.error(str(ex))
+    st.dataframe([dict(r) for r in conn.execute("SELECT id, rule, trigger, source_incident, created_at FROM checklist_rules ORDER BY id DESC")],
+                 use_container_width=True)
+    st.subheader("Agency patterns (from past briefs)")
+    st.dataframe([dict(r) for r in conn.execute(
+        "SELECT agency, pattern_type, detail, page, seen_count, last_seen FROM agency_patterns ORDER BY agency, seen_count DESC")],
+        use_container_width=True)
+    cl = clients()
+    if cl:
+        c = st.selectbox("Client", cl, format_func=lambda r: r["name"])
+        st.subheader(f"Match weights for {c['name']}")
+        st.write(match.client_weights(conn, c["id"]))
+        st.caption("Re-learned about monthly from Bid / Pass / Wrong fit decisions and outcomes.")
+        if st.button("Re-learn weights now"):
+            learning.reweight(conn, c["id"])
+            match.run_matching(conn)
+            st.rerun()
+        st.dataframe([dict(r) for r in conn.execute(
+            "SELECT created_at, old_json, new_json, n_decisions, note FROM weight_log WHERE client_id=? ORDER BY id DESC",
+            (c["id"],))], use_container_width=True)
 
 # --- Outbox ------------------------------------------------------------------
 elif page == "Outbox":

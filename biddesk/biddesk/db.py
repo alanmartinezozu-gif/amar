@@ -70,6 +70,38 @@ CREATE TABLE IF NOT EXISTS outbox(
   id INTEGER PRIMARY KEY, client_id INTEGER, kind TEXT, to_addr TEXT, subject TEXT,
   html TEXT, status TEXT DEFAULT 'pending', error TEXT, created_at TEXT, sent_at TEXT);
 
+-- Learning loop. Rows with client_id are private to that client and never go into another
+-- client's prompt, report or intel. agency_patterns and checklist_rules are public/shared.
+CREATE TABLE IF NOT EXISTS feedback(
+  id INTEGER PRIMARY KEY, client_id INTEGER NOT NULL REFERENCES clients(id),
+  opportunity_id INTEGER NOT NULL REFERENCES opportunities(id),
+  decision TEXT NOT NULL CHECK(decision IN ('bid','pass','wrong_fit')), reason TEXT,
+  factors_json TEXT, created_at TEXT, UNIQUE(client_id, opportunity_id));
+
+CREATE TABLE IF NOT EXISTS outcomes(
+  id INTEGER PRIMARY KEY, client_id INTEGER NOT NULL REFERENCES clients(id),
+  opportunity_id INTEGER NOT NULL REFERENCES opportunities(id), our_bid REAL, winning_bid REAL,
+  won INTEGER, rank INTEGER, notes TEXT, created_at TEXT, UNIQUE(client_id, opportunity_id));
+
+CREATE TABLE IF NOT EXISTS agency_patterns(
+  id INTEGER PRIMARY KEY, agency TEXT NOT NULL, pattern_type TEXT NOT NULL, detail TEXT NOT NULL,
+  source_doc TEXT, page TEXT, seen_count INTEGER DEFAULT 1, first_seen TEXT, last_seen TEXT,
+  UNIQUE(agency, pattern_type, detail));
+
+CREATE TABLE IF NOT EXISTS checklist_rules(
+  id INTEGER PRIMARY KEY, rule TEXT NOT NULL, trigger TEXT, source_incident TEXT, created_at TEXT);
+
+CREATE TABLE IF NOT EXISTS brief_examples(
+  id INTEGER PRIMARY KEY, brief_id INTEGER NOT NULL REFERENCES analyses(id), edited_text TEXT NOT NULL,
+  approved_by_alan INTEGER DEFAULT 0, created_at TEXT);
+
+CREATE TABLE IF NOT EXISTS client_weights(
+  client_id INTEGER PRIMARY KEY REFERENCES clients(id), weights_json TEXT, updated_at TEXT);
+
+CREATE TABLE IF NOT EXISTS weight_log(
+  id INTEGER PRIMARY KEY, client_id INTEGER REFERENCES clients(id), old_json TEXT, new_json TEXT,
+  n_decisions INTEGER, note TEXT, created_at TEXT);
+
 CREATE TABLE IF NOT EXISTS http_cache(
   url TEXT PRIMARY KEY, etag TEXT, last_modified TEXT, sha256 TEXT, body BLOB,
   content_type TEXT, fetched_at TEXT);

@@ -283,7 +283,7 @@ def _page_images(path: str, limit: int) -> list[dict]:
     return blocks
 
 
-def build_brief_content(opp, docs, profile_yaml: str) -> list[dict]:
+def build_brief_content(opp, docs, profile_yaml: str, learned: str = "") -> list[dict]:
     """User turn: documents first, then the notice, then the client profile and the ask."""
     blocks: list[dict] = []
     unread = []
@@ -310,17 +310,19 @@ def build_brief_content(opp, docs, profile_yaml: str) -> list[dict]:
         f"Title: {opp['title']}\n{opp['raw_text'] or ''}\n</notice>\n\n"
         f"<documents_we_could_not_read>\n{json.dumps(unread)}\n</documents_we_could_not_read>\n\n"
         f"<client_profile>\n{profile_yaml}\n</client_profile>\n\n"
+        + (f"<learned_context>\n{learned}\n</learned_context>\n\n" if learned else "") +
         "Write the bid brief for this client."
     )
     blocks.append({"type": "text", "text": tail})
     return blocks
 
 
-def bid_brief(conn: sqlite3.Connection, opp, docs, profile_yaml: str, client_id: int | None) -> tuple[BidBrief, float]:
+def bid_brief(conn: sqlite3.Connection, opp, docs, profile_yaml: str, client_id: int | None,
+              learned: str = "") -> tuple[BidBrief, float]:
     rules = settings.RULES_PATH.read_text()
     system = [{"type": "text", "text": BRIEF_INSTRUCTIONS.format(rules=rules),
                "cache_control": {"type": "ephemeral"}}]
     return call_json(conn, model=settings.brief_model(), system=system,
-                     content=build_brief_content(opp, docs, profile_yaml), schema=BidBrief,
+                     content=build_brief_content(opp, docs, profile_yaml, learned), schema=BidBrief,
                      purpose="bid_brief", max_tokens=32000, effort="high",
                      client_id=client_id, opportunity_id=opp["id"])

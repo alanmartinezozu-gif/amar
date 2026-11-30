@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import argparse
 
-from biddesk import ai, briefs, db, ingest, match, reports
+from biddesk import ai, briefs, db, ingest, learning, match, reports
 from biddesk.http import Fetcher
 
 
@@ -48,7 +48,8 @@ def main() -> None:
         print("3. Triage (Haiku)")
         print(f"  {briefs.triage_new(conn)} triaged")
 
-    print("4. Matching")
+    print("4. Matching (weights re-learned monthly from each client's decisions)")
+    learning.reweight_all_due(conn)
     print(f"  {match.run_matching(conn)} client/bid pairs scored")
 
     if not args.no_ai and ai.available():
